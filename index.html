@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commitly prototype</title>
+<style>
+/* Layout idea: an iCorsi course page. White top bar, six-step rail, one working card per step, group summary beside it. */
+:root{
+  --bg:#F6F6F8; --surface:#FFFFFF; --ink:#1F1D2B; --muted:#5A5766; --line:#DCDAE3;
+  --accent:#8B1A7B; --accent-2:#B5379F; --soft:#F4E7F2;
+  --good:#0B7468; --good-soft:#DDF1EE; --warn:#C2410C; --warn-soft:#FBE9DF;
+  --btn:#8B1A7B; --btn-ink:#FFFFFF;
+  --display:Arial, Helvetica, sans-serif;
+  --body:Calibri, Carlito, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#17121A; --surface:#221A26; --ink:#F3EEF5; --muted:#C0B3C6; --line:#43364A;
+    --accent:#E08DD2; --accent-2:#F0A9E4; --soft:#35223A;
+    --good:#56CDBE; --good-soft:#123F3A; --warn:#F5976A; --warn-soft:#4A2413;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#17121A; --surface:#221A26; --ink:#F3EEF5; --muted:#C0B3C6; --line:#43364A;
+  --accent:#E08DD2; --accent-2:#F0A9E4; --soft:#35223A;
+  --good:#56CDBE; --good-soft:#123F3A; --warn:#F5976A; --warn-soft:#4A2413;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.45}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-0.01em}
+h1{font-size:26px} h2{font-size:19px} h3{font-size:15px}
+p{margin:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent-2);outline-offset:2px}
+
+.bar{background:var(--surface);color:var(--ink);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:10px 20px}
+.bar .crumbs{font-size:15px;flex:1;min-width:200px;color:var(--muted)}
+.bar .crumbs b{color:var(--ink);font-weight:700}
+.crumbs .wm{font-family:var(--display);font-size:20px;margin-right:14px}
+.crumbs .nav{margin-right:12px}
+.role{display:flex;background:var(--soft);border-radius:8px;padding:3px;gap:3px}
+.role button{border:0;background:transparent;color:var(--ink);padding:6px 12px;border-radius:6px;font-size:15px}
+.role button[aria-pressed="true"]{background:var(--accent);color:var(--surface);font-weight:700}
+
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:18px}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#4F5FD9,#7C5CE0);display:grid;place-items:center}
+.brand span{font-family:var(--display);font-weight:700;font-size:22px}
+.brand .tag{font-family:var(--body);font-weight:400;font-size:14px;color:var(--muted);border:1px dashed var(--line);border-radius:99px;padding:3px 10px}
+.link{background:none;border:0;color:var(--accent);text-decoration:underline;padding:0;font-size:15px}
+
+.steps{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;position:relative}
+.steps button{flex:1;min-width:118px;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:1px}
+.steps button small{font-size:12px;color:var(--muted);font-family:var(--display)}
+.steps button b{font-size:15px;font-family:var(--display)}
+.steps button[aria-current="step"]{border-color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}
+.steps button.done small{color:var(--good)}
+.steps button:disabled{opacity:.5;cursor:default}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.gt thead{display:none}.gt tr{display:block;border-bottom:1px solid var(--line);padding:8px 0}.gt td{display:flex;gap:10px;border:0;padding:2px 0}.gt td::before{content:attr(data-l);color:var(--muted);min-width:70px;flex:none;font-size:14px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:16px}
+.card.tight{gap:10px;padding:16px}
+.eyebrow{font-family:var(--display);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700}
+.muted{color:var(--muted)} .small{font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.between{justify-content:space-between}
+.stack{display:flex;flex-direction:column;gap:10px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.fact{background:var(--soft);border-radius:10px;padding:10px 12px}
+.fact small{display:block;font-size:13px;color:var(--muted)}
+.fact b{font-family:var(--display);font-size:16px}
+
+.btn{border:0;background:var(--btn);color:var(--btn-ink);border-radius:9px;padding:10px 16px;font-weight:700;font-family:var(--display);font-size:15px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+.btn.sm{padding:6px 10px;font-size:13px}
+
+fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+legend{font-family:var(--display);font-weight:700;font-size:15px;padding:0;margin-bottom:6px}
+legend span{font-family:var(--body);font-weight:400;color:var(--muted);font-size:14px;margin-left:6px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;font-size:15px}
+.opt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:700}
+.opt:disabled{opacity:.4;cursor:not-allowed}
+.skillrow{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding:10px 0 2px}
+.skillrow small{min-height:1.3em}
+.sumrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0 2px}
+
+.people{display:flex;flex-direction:column;gap:6px}
+.person{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px;flex-wrap:wrap}
+.person.on{border-color:var(--accent);background:var(--soft)}
+.av{width:34px;height:34px;border-radius:50%;background:var(--soft);color:var(--accent);display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:13px;flex:none}
+.person.on .av,.av.me{background:var(--accent);color:var(--surface)}
+.person .who{flex:1;min-width:170px}
+.person .who small{display:block;color:var(--muted);font-size:14px}
+
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:2px 10px;font-size:14px;font-weight:700;background:var(--soft);color:var(--ink)}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.pill.good{background:var(--good-soft);color:var(--good)} .pill.good::before{background:var(--good)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.warn::before{background:var(--warn)}
+.note{border-left:4px solid var(--warn);background:var(--warn-soft);border-radius:0 10px 10px 0;padding:10px 14px}
+.note.ok{border-color:var(--good);background:var(--good-soft)}
+.note.info{border-color:var(--accent);background:var(--soft)}
+.note b{font-family:var(--display);font-size:15px}
+.why{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.why li{display:flex;gap:10px;align-items:baseline}
+.why li::before{content:"";width:9px;height:9px;border-radius:2px;background:var(--good);flex:none;transform:translateY(-1px)}
+.suggest{border:2px solid var(--accent);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+
+details>summary{cursor:pointer;font-family:var(--display);font-weight:700;font-size:15px;color:var(--accent);padding:4px 0}
+details[open]>summary{margin-bottom:10px}
+details.more{border:1px solid var(--line);border-radius:12px;padding:8px 14px}
+details.more[open]{padding-bottom:14px}
+
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--display);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+td.num{font-variant-numeric:tabular-nums}
+/* Skill matrix: rows are people, columns are the skills the project needs. The text in each cell carries the meaning, colour only helps. */
+.mx th,.mx td{padding:8px 8px}
+.mx th:not(:first-child),.mx td:not(:first-child){text-align:center;min-width:92px}
+.mx td:first-child,.mx th:first-child{position:sticky;left:0;background:var(--surface);min-width:110px}
+.mxc{font-weight:700;font-size:14px}
+.mxc.l0{color:var(--muted);font-weight:400}
+.mxc.l1{background:var(--soft)}
+.mxc.l2,.mxc.l3{background:var(--good-soft);color:var(--good)}
+.mxc.l4{background:var(--good);color:var(--surface)}
+.mx tfoot td{border-bottom:0;padding-top:10px}
+.mx .nice{display:block;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)}
+select,input[type=text],input[type=date],input[type=number]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;max-width:100%}
+
+.check{display:flex;gap:14px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:14px}
+.tick{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;margin-top:2px}
+.check.done .tick{background:var(--good);border-color:var(--good)}
+.check.done .tick::after{content:"";width:9px;height:5px;border-left:2px solid var(--surface);border-bottom:2px solid var(--surface);transform:rotate(-45deg) translateY(-1px)}
+.check .body{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.meter{height:8px;background:var(--soft);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--good);border-radius:99px}
+.task{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+@media (max-width:560px){.task{grid-template-columns:1fr 1fr}.task .t{grid-column:1/-1}}
+.x{border:0;background:none;color:var(--muted);font-size:14px;text-decoration:underline;padding:0}
+.how{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.how li{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.how li b{font-family:var(--display);font-size:15px}
+.how li span{font-size:14px;color:var(--muted)}
+.fitline{font-family:var(--display);font-weight:700;color:var(--good)}
+.scale{position:relative;height:104px;margin:4px 16px 26px;border-bottom:2px solid var(--line)}
+.scale .gl{position:absolute;bottom:-24px;transform:translateX(-50%);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.scale .dots{position:absolute;bottom:6px;transform:translateX(-50%);display:flex;flex-direction:column-reverse;gap:3px;align-items:center}
+.av.sm{width:26px;height:26px;font-size:11px;font-style:normal}
+.mini{display:none}
+@media (max-width:820px){.mini{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px}.mini .av{width:28px;height:28px;font-size:11px;margin-right:-6px;border:2px solid var(--surface)}.mini .lbl{margin-left:10px;font-family:var(--display);font-weight:700;font-size:14px;flex:1}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,140%);background:var(--ink);color:var(--surface);border-radius:12px;padding:12px 16px;display:flex;gap:16px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100% - 32px);z-index:10;opacity:0;pointer-events:none}
+.toast.show{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.toast .link{color:var(--surface);font-weight:700}
+.pollrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.pollrow .when{min-width:96px;font-family:var(--display);font-weight:700}
+.pollrow .who{flex:1;min-width:150px}
+.preview{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.preview .row{justify-content:space-between}
+@media (pointer:coarse){.opt,.btn{min-height:44px}.btn.sm{min-height:40px}.link{min-height:32px}summary{min-height:44px;display:flex;align-items:center}}
+@media (prefers-reduced-motion:no-preference){.toast{transition:transform .2s,opacity .2s}}
+@media (prefers-reduced-motion:no-preference){.opt,.btn,.steps button{transition:background .12s,border-color .12s}}
+/* Refinement: clear hierarchy, restrained iCorsi styling and keyboard-friendly controls. */
+.wrap{max-width:1180px}.card{padding:24px;min-width:0}.grid>div,.grid>aside{min-width:0}.grid{grid-template-columns:minmax(0,1fr) 310px}.suggest{border:1px solid var(--line);border-left:4px solid var(--accent);padding:18px}.alternatives{border-top:1px solid var(--line);padding-top:12px}.tradeoff{color:var(--warn)}.mobile-matrix{display:none}.level-tag{padding:2px 6px;border-radius:4px}.level-tag.l2,.level-tag.l3,.level-tag.l4{color:var(--good);background:var(--good-soft);font-weight:700}@media(max-width:600px){.mobile-matrix{display:grid;gap:8px}.tablewrap:has(.mx){display:none}}.skillrow .opt{font-size:14px}.mx tbody th{letter-spacing:0;text-transform:none;font-size:14px;color:var(--ink)}.mx td:first-child,.mx th:first-child{z-index:1}.tablewrap:focus-visible{outline-offset:0}.steps button{min-width:108px}.bar .nav{color:var(--muted)}.tag{max-width:100%}.mark{background:var(--btn)}.eyebrow{letter-spacing:.045em}.eyebrow.scene-id{display:none}.check.done .tick::after{border-color:var(--bg)}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.card{padding:16px}.wrap{padding:14px 12px 40px}.person .who{min-width:115px}.steps button{min-width:100px}}
+@media(max-width:440px){.bar{padding:10px 12px}.role{width:100%}.role button{flex:1}.skillrow .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.skillrow .opt{padding:9px 5px}.mx td:first-child,.mx th:first-child{min-width:88px;max-width:100px}.card{gap:14px}.brand .tag{font-size:12px}}
+/* V9: compact project-first profile and visible coverage boundary. */
+.facilitator-only{display:none!important}body.facilitator .facilitator-only{display:revert!important}body.facilitator .eyebrow.scene-id{display:block}
+.skillrow .coverage-options{display:grid;grid-template-columns:2fr 3fr;gap:8px;align-items:stretch}.coverage-set{display:flex;flex-direction:column;gap:5px;min-width:0}.coverage-set.covered{border-left:2px solid var(--good);padding-left:9px}.coverage-label{font-size:12px;font-weight:700;color:var(--muted)}.covered .coverage-label{color:var(--good)}.coverage-set .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));height:100%}.coverage-set.covered .opts{grid-template-columns:repeat(3,minmax(0,1fr))}.coverage-set .opt{white-space:normal;line-height:1.25;padding:8px 5px;min-height:44px}.coverage-set.covered .opt:not([aria-pressed="true"]){border-color:var(--good);color:var(--good)}.coverage-set .opt[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--accent)}
+@media(max-width:600px){.skillrow .coverage-options{grid-template-columns:1fr}.coverage-set.covered{border-left:0;border-top:2px solid var(--good);padding:7px 0 0}.coverage-set .opts{display:grid}.coverage-set.covered .opts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.staff-coverage{min-width:116px}.staff-coverage .meter{margin:5px 0}.staff-summary{display:flex;flex-wrap:wrap;gap:12px}.staff-summary .fact{flex:1;min-width:135px}.toast{max-width:min(620px,calc(100% - 24px));width:max-content}.toast .link{flex:none}.soft-advice{font-size:14px;color:var(--muted);margin:2px 0 8px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="crumbs"><b class="wm">iCorsi</b><span class="nav">Dashboard</span><span class="nav">My Courses</span>UX Design / <b>Group project</b></div>
+  <div class="role" role="group" aria-label="View as">
+    <button id="role-student" data-act="role" data-v="student">Student (Erica)</button>
+    <button id="role-staff" data-act="role" data-v="staff">Teaching staff</button>
+  </div>
+</div>
+<div class="wrap">
+  <div class="head">
+    <div class="brand">
+      <div class="mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg></div>
+      <span>Commitly</span>
+      <span class="tag facilitator-only">Interactive prototype · USI sign-in simulated</span>
+    </div>
+    <div class="row"><button class="link facilitator-only" data-act="theme" id="theme">Switch theme</button><button class="link facilitator-only" data-act="restart" id="restart">Restart the demo</button></div>
+  </div>
+  <div class="note info facilitator-only" id="facilitator-note"><b>Facilitator mode</b><p class="small">Restart before each participant, or load a fresh scenario below. Each scenario replaces all current progress. Remove ?facilitator from the address to return to participant mode without losing the loaded scenario.</p>
+  <div class="stack" style="margin:12px 0;gap:8px" role="group" aria-label="Test scenarios">
+    <div><button class="btn sm ghost" data-act="scenario" data-v="normal">Normal start</button><p class="small muted">Project page, ready for first-time onboarding.</p></div>
+    <div><button class="btn sm ghost" data-act="scenario" data-v="gap">Group with a skill gap</button><p class="small muted">Student Review: a complete group missing Interviews and research, with two viable alternatives.</p></div>
+    <div><button class="btn sm ghost" data-act="scenario" data-v="staff">Professor review</button><p class="small muted">Teaching staff: Group 02 waiting for a decision on the same skill gap.</p></div>
+  </div><p class="small">Storyboard labels are visible. This offline prototype uses fictional profiles, simulated teammate responses, notifications and USI sign-in. Data is stored locally; no messages are sent. Only Group 02 is interactive; other groups are illustrative. The 48-hour approval timer is not simulated.</p></div><main id="app"></main>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+const POLL=["Mon 14:00","Tue 10:00","Wed 16:00","Thu 12:00","Fri 09:00"];
+const GRADES=[6,7,8,9,10];
+const STYLES=["Start early, small steps","Steady every week","Sprint near the deadline"];
+/* Catalog: soft skills and specific skills. Students fill it in once (base profile), the professor picks what a project needs. */
+const SOFT=["Communication","Teamwork","Coordination","Time management","Presenting"];
+const HARD=["Interviews and research","Prototyping","Visual design","Writing","Python","Git","Databases","Data analysis"];
+const SKILLS=SOFT.concat(HARD);
+const PRESETS={"UX research project":["Interviews and research","Prototyping","Writing","Presenting"],"Coding project":["Python","Git","Databases","Data analysis"]};
+/* Level = what the person has done, not a self-rating of how good they are. [full text, short label]
+   Self-taught (learned alone, can use it) counts like a real project: STRONG means "can use it". */
+const LEVELS=[["Never used it","Never"],["Used it in a course","In a course"],["Taught myself and can use it","Self-taught"],["Used it in a real project","Real project"],["Can help others with it","Can help"]];
+const SOFT_LEVELS=[["I have rarely practised this skill","Rarely"],["I have practised this skill with guidance from others","With guidance"],["I can use this skill independently in team projects","Independently"],["I have used this skill independently across multiple projects","Across projects"],["Others rely on me for this skill","Others rely on me"]];
+const levelFor=(skill,l)=>(SOFT.includes(skill)?SOFT_LEVELS:LEVELS)[l];
+const STRONG=2;
+/* Skills are the main criterion. Target grade and working style are on standby: still asked (as optional answers)
+   and still shown in the review, but with a very small weight in the matching. Set a flag to false to leave it out of
+   matching, profile and review. (The kick-off "agree on one goal" item still uses the target grades.)
+   Hours per week were removed for good. */
+const EXPECT={target:true,style:true};
+const CHANNELS=["WhatsApp","Microsoft Teams","Discord","Email"];
+const REASONS=["Someone is not replying","The work is uneven","We are behind schedule","It is unclear who does what"];
+const REJECTS=["Required skills are not covered","Please rebalance the group","Targets are too far apart","Working styles clash"];
+/* Levels use the LEVELS scale: 0 Never, 1 In a course, 2 Self-taught, 3 Real project, 4 Can help */
+const PEOPLE=[
+ {id:"luca",name:"Luca Ferrari",target:7,style:2,skills:{"Presenting":4,"Visual design":3,"Writing":1,"Communication":3,"Teamwork":3},courses:1},
+ {id:"sofia",name:"Sofia Keller",target:9,style:1,skills:{"Prototyping":4,"Visual design":4,"Interviews and research":1,"Communication":3,"Time management":3},courses:2},
+ {id:"matteo",name:"Matteo Rossi",target:8,style:1,skills:{"Data analysis":3,"Writing":3,"Python":1,"Teamwork":3,"Time management":2},courses:1},
+ {id:"noah",name:"Noah Meier",target:9,style:0,skills:{"Prototyping":3,"Data analysis":3,"Python":4,"Git":3,"Teamwork":2},courses:2},
+ {id:"giulia",name:"Giulia Bernasconi",target:8,style:1,skills:{"Visual design":4,"Presenting":3,"Prototyping":1,"Communication":4,"Coordination":2},courses:2},
+ {id:"amir",name:"Amir Haddad",target:6,style:2,skills:{"Coordination":3,"Presenting":3,"Git":1,"Teamwork":3,"Communication":2},courses:0},
+ {id:"lena",name:"Lena Fischer",target:10,style:0,skills:{"Interviews and research":4,"Coordination":4,"Writing":3,"Communication":3,"Time management":4},courses:3},
+ {id:"tomas",name:"Tomás Silva",target:7,style:1,skills:{"Writing":4,"Interviews and research":3,"Databases":1,"Teamwork":3},courses:1},
+ {id:"yuki",name:"Yuki Tanaka",target:8,style:0,skills:{"Prototyping":3,"Presenting":3,"Python":3,"Databases":3,"Time management":3,"Git":2},courses:2},
+ {id:"elena",name:"Elena Petrova",target:9,style:1,skills:{"Data analysis":4,"Coordination":3,"Python":3,"Databases":4,"Git":4,"Teamwork":3,"Communication":3},courses:1},
+ {id:"marco",name:"Marco Galli",target:6,style:2,skills:{"Writing":1,"Python":1,"Teamwork":2},courses:0}
+];
+const ASSIGNED=["yuki","amir","elena","tomas","giulia"];
+const STEPS=[["project","Project"],["profile","Profile"],["team","Teammates"],["review","Review"],["kickoff","Kick-off"],["week2","Week two"]];
+const KEY="commitly-proto-v12";
+
+function fresh(){return{role:"student",step:"project",max:0,
+  settings:{size:4,deadline:"2026-12-11",mode:"assisted",required:PRESETS["UX research project"].slice(),nice:[],approval:"flagged"},
+  /* base = skills the student fills in once (levels by skill name). Not every skill is answered: Commitly asks for the missing ones only when a project needs them. */
+  base:{lv:{"Communication":3,"Teamwork":3,"Coordination":2,"Time management":3,"Presenting":1,"Interviews and research":3,"Prototyping":1,"Writing":3,"Python":2,"Git":1}},baseDone:false,editBase:false,editProj:false,
+  profile:{target:null,style:null},
+  picked:[],suggested:[],why:{},sum:{},meta:{},declined:[],skipped:[],alt:null,gapSearch:null,filling:false,confirmed:false,
+  approval:{status:"none",reason:"",flags:[],auto:false},
+  kick:{goal:null,coordinator:"",channel:null,meeting:null,poll:[]},
+  checkin:{answer:null,reason:null,skillsAnswer:null,miss:null},reminded:false,
+  tasks:[{id:1,title:"Draft the interview guide",skill:"Interviews and research",owner:"",status:0},{id:2,title:"Recruit participants",skill:"Interviews and research",owner:"",status:0},{id:3,title:"Sketch the first concept",skill:"Prototyping",owner:"",status:0},{id:4,title:"Prepare the presentation",skill:"Presenting",owner:"",status:0}],
+  nextTask:5,swap:null,contacted:{},autoGroup:false,open:{}};}
+let S=fresh();
+const facilitator=new URLSearchParams(location.search).has("facilitator");
+try{const raw=localStorage.getItem(KEY); if(raw) S=Object.assign(fresh(),JSON.parse(raw));}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const P=id=>id==="me"?Object.assign({id:"me",name:"Erica Ferrari",courses:2},S.profile):PEOPLE.find(p=>p.id===id);
+const first=id=>id==="me"?"You":P(id).name.split(" ")[0];
+const who=id=>id==="me"?"you":first(id);
+const ini=id=>P(id).name.split(" ").map(w=>w[0]).join("").slice(0,2);
+const nm=ids=>ids.map(i=>i==="me"?"Erica Ferrari":P(i).name).join(", ");
+const mode=()=>S.settings.mode, size=()=>S.settings.size, req=()=>S.settings.required;
+const nice=s=>S.settings.nice.includes(s);
+const must=()=>req().filter(s=>!nice(s));
+const lvl=(id,s)=>id==="me"?(S.base.lv[s]||0):(P(id).skills[s]||0);
+const strongOf=(ids,s)=>ids.filter(i=>lvl(i,s)>=STRONG);
+/* uncovered = required ("must") skills nobody has used in a real project. Nice-to-have skills never block a group. */
+const uncovered=ids=>must().filter(s=>strongOf(ids,s).length===0);
+const coveredCount=ids=>req().filter(s=>strongOf(ids,s).length>0).length;
+const brings=id=>{const l=req().filter(s=>lvl(id,s)>0).map(s=>s+" ("+levelFor(s,lvl(id,s))[1].toLowerCase()+")");return l.length?l.join(", "):"None of the required skills";};
+const strongNames=id=>{const l=req().filter(s=>lvl(id,s)>=STRONG);return l.length?"Brings "+l.join(", "):"No required skill used yet";};
+const aims=id=>EXPECT.target&&P(id).target!=null?" · aims for "+P(id).target:"";
+const bestFor=(s,ids)=>{let b=null,bl=STRONG-1; ids.forEach(i=>{const l=lvl(i,s); if(l>bl){bl=l;b=i;}}); return b;};
+const profileOk=()=>req().every(s=>S.base.lv[s]!==undefined);
+function members(){
+  if(mode()==="assigned"){let g=ASSIGNED.slice(0,size()-1); if(S.swap&&S.swap.status==="approved") g=g.map(x=>x===S.swap.out?S.swap.in:x); return ["me",...g];}
+  return ["me",...S.picked,...S.suggested];
+}
+const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+function daysLeft(){const d=Math.ceil((new Date(S.settings.deadline+"T23:59:00")-new Date())/864e5);return isNaN(d)?null:d;}
+function deadlineText(){const d=daysLeft(); const dt=new Date(S.settings.deadline+"T12:00:00"); const txt=isNaN(dt)?"Not set":dt.toLocaleDateString("en-GB",{day:"numeric",month:"short"}); return d===null?txt:d<0?txt+" (passed)":txt+" ("+d+" day"+(d===1?"":"s")+" left)";}
+
+/* Matching: every reason shown to the student comes from these same numbers.
+   Main axis: skills. A seat is worth most when it covers a required skill not yet covered by the group,
+   a little more if the person can also help others with it. Then comes a backup for a skill only one person holds,
+   so the group does not depend on one person. Nice-to-have skills count less.
+   Target grade and working style only break ties (very small weight, and only if switched on in EXPECT). */
+function fit(cid,ids){
+  const c=P(cid), all=ids.concat(cid);
+  const targets=ids.map(i=>P(i).target).filter(x=>x!=null), tAvg=targets.length?avg(targets):null, td=tAvg==null||c.target==null?Infinity:Math.abs(c.target-tAvg);
+  const gaps=uncovered(ids), fills=gaps.filter(s=>lvl(cid,s)>=STRONG), part=gaps.filter(s=>lvl(cid,s)===1);
+  const niceFills=req().filter(s=>nice(s)&&strongOf(ids,s).length===0&&lvl(cid,s)>=STRONG);
+  const backup=must().filter(s=>strongOf(ids,s).length===1&&lvl(cid,s)>=STRONG);
+  const adds=fills.concat(niceFills);
+  const before=coveredCount(ids), after=coveredCount(all);
+  const styles=ids.map(i=>P(i).style).filter(x=>x!=null), sameStyle=styles.length>0&&c.style!=null&&styles.filter(s=>s===c.style).length*2>=styles.length;
+  const score=fills.length*10000+fills.filter(s=>lvl(cid,s)>=4).length*1000+backup.length*100+niceFills.length*10+part.length*2+(EXPECT.target&&td<=1.5?.2:0)+(EXPECT.style&&sameStyle?.1:0);
+  const why=[];
+  const evidence=s=>SOFT.includes(s)&&lvl(cid,s)===4?"others rely on "+first(cid)+" for it":"reported experience: "+levelFor(s,lvl(cid,s))[1].toLowerCase();
+  fills.forEach(s=>why.push("Covers "+s+", a required skill the group would otherwise miss ("+evidence(s)+")"));
+  niceFills.forEach(s=>why.push("Covers "+s+", a nice-to-have skill the group would otherwise miss ("+evidence(s)+")"));
+  part.forEach(s=>why.push("Has introductory experience in "+s+", a required skill the group is missing"));
+  backup.forEach(s=>why.push("Backs up "+s+", so the group does not depend on "+who(strongOf(ids,s)[0])+" alone ("+evidence(s)+")"));
+  if(EXPECT.target&&Number.isFinite(td)&&td<=1.5) why.push("Optional target preference is compatible (minor tie-break only)");
+  if(EXPECT.style&&sameStyle) why.push("Optional work preference is compatible (minor tie-break only)");
+
+  const good=[];
+  if(fills.length) good.push("covers "+fills.join(" and "));
+  if(backup.length) good.push("backs up "+backup.join(" and "));
+  if(niceFills.length) good.push("adds "+niceFills.join(" and "));
+
+  const sum=good.length?"Good fit: "+good.join(", "):"Does not add a missing skill or a first backup to the current group.";
+  if(!good.length&&!part.length)why.unshift("This person fills an open seat without adding a missing skill or a first backup to the current group.");
+  return {score,why,sum,meta:{adds,fills,niceFills,backup:backup.map(s=>"Backup: "+s),before,after,total:req().length}};
+}
+/* In the real system all groups are completed together when the formation window closes.
+   The demo completes Erica's group seat by seat with the same rule. */
+function completeGroup(){
+  S.suggested=[]; S.alt=null; S.why={}; S.sum={}; S.meta={};
+  while(members().length<size()){
+    const ids=members(); let pool=PEOPLE.filter(p=>!ids.includes(p.id)&&!S.declined.includes(p.id));
+    
+    if(!pool.length) break;
+    const best=pool.map(p=>({p,f:fit(p.id,ids)})).sort((a,b)=>b.f.score-a.f.score)[0];
+    S.suggested.push(best.p.id);
+  }
+  refreshReasons();
+}
+/* flag:true means the professor is asked to look at the group. Only a missing required skill (and, if switched on, targets far apart) is a flag. */
+function notices(ids){
+  const n=[];
+  const un=uncovered(ids);
+  if(un.length) n.push({t:"Skills not covered",flag:true,skills:un,x:"The group has no member with confirmed practical experience in "+un.join(", ")+". Plan how you will learn it, or ask the teaching staff."});
+  const nun=req().filter(s=>nice(s)&&strongOf(ids,s).length===0);
+  if(nun.length) n.push({t:"Nice-to-have skills not covered",flag:false,x:nun.join(", ")+": not required, but worth a plan."});
+  const lone=req().filter(s=>strongOf(ids,s).length===1);
+  if(lone.length&&ids.length>2) n.push({t:"One person holds a key skill",flag:false,x:lone.map(s=>{const h=strongOf(ids,s)[0];return (h==="me"?"Only you have":"Only "+first(h)+" has")+" practical experience in "+s+".";}).join(" ")+" Share that knowledge early."});
+  if(EXPECT.target){
+    const rated=ids.filter(i=>P(i).target!=null).sort((a,b)=>P(a).target-P(b).target), lo=rated[0], hi=rated[rated.length-1];
+    const gap=rated.length>=2?P(hi).target-P(lo).target:0;
+    if(gap>=2) n.push({t:"Target grades differ",flag:gap>=3,lo:P(lo).target,hi:P(hi).target,x:(lo==="me"?"You aim":first(lo)+" aims")+" for "+P(lo).target+" and "+(hi==="me"?"you aim":first(hi)+" aims")+" for "+P(hi).target+". Neither is wrong. Agree on one goal before you confirm."});
+  }
+  return n;
+}
+const reviewFlags=ids=>notices(ids).filter(n=>n.flag).map(n=>n.t);
+const resetApproval=()=>{S.approval={status:"none",reason:"",flags:[],auto:false};};
+function resetGroup(){S.gapSearch=null;S.why={};S.sum={};S.meta={};S.alt=null;S.declined=[];S.picked=[];S.suggested=[];S.skipped=[];S.filling=false;S.confirmed=false;resetApproval();S.kick={goal:null,coordinator:"",channel:null,meeting:null,poll:[]};S.checkin={answer:null,reason:null,skillsAnswer:null,miss:null};S.reminded=false;S.swap=null;S.tasks.forEach(t=>{t.owner="";t.status=0;});S.autoGroup=false;S.max=Math.min(S.max,2);if(["review","kickoff","week2"].includes(S.step))S.step="team";}
+const TASK_TITLES={"Interviews and research":["Draft the interview guide","Recruit participants"],"Prototyping":["Sketch the first concept"],"Writing":["Summarise the research findings"],"Presenting":["Prepare the presentation"],"Visual design":["Create the visual layout"],"Python":["Implement the core Python function"],"Git":["Set up the repository and review workflow"],"Databases":["Design the database schema"],"Data analysis":["Clean the dataset and check the results"],"Communication":["Share project updates with the team"],"Teamwork":["Review the first deliverable together"],"Coordination":["Agree on roles and milestones"],"Time management":["Plan the first milestone and deadlines"]};
+function buildTasks(){return req().flatMap(skill=>(TASK_TITLES[skill]||["Practice "+skill]).map(title=>({title,skill,owner:"",status:0}))).map((t,i)=>({...t,id:i+1}));}
+function onReqChange(){resetGroup(); S.tasks=buildTasks();S.nextTask=S.tasks.length+1; if(!profileOk()){S.max=Math.min(S.max,1); if(STEPS.findIndex(s=>s[0]===S.step)>1) S.step="profile";}}
+function invalidateReview(){S.gapSearch=null;if(S.max>=2){const hadGroup=S.filling||S.confirmed||S.picked.length>0||S.max>=3;S.max=1;S.confirmed=false;resetApproval();S.kick={goal:null,coordinator:"",channel:null,meeting:null,poll:[]};S.checkin={answer:null,reason:null,skillsAnswer:null,miss:null};S.tasks.forEach(t=>{t.owner="";t.status=0;});S.filling=false;S.suggested=[];S.alt=null;return hadGroup;}return false;}
+function go(step){S.step=step;S.max=Math.max(S.max,STEPS.findIndex(s=>s[0]===step));}
+/* Facilitator-only fixtures. Start from fresh state every time. The gap fixture
+   represents a previously selected group, not a result of a fresh best-fit run.
+   All matching explanations, coverage, flags and actions use normal UI logic. */
+function loadScenario(name){
+  if(!facilitator||!["normal","gap","staff"].includes(name))return false;
+  S=fresh();
+  if(name!=="normal"){
+    S.base.lv["Interviews and research"]=1;
+    S.baseDone=true;
+    S.picked=["matteo"];
+    S.suggested=["yuki","sofia"];
+    S.filling=true;
+    refreshReasons();
+    go("review");
+    if(name==="staff"){
+      S.confirmed=true;
+      S.approval={status:"pending",reason:"",flags:reviewFlags(members()),auto:false};
+      S.role="staff";
+    }
+  }
+  undoSnap=null;profileUndo=false;
+  return true;
+}
+const approved=()=>S.confirmed&&S.approval.status==="approved";
+const kickDone=()=>[S.kick.goal!==null,!!S.kick.coordinator&&members().includes(S.kick.coordinator),!!S.kick.channel,!!S.kick.meeting];
+
+/* ---------- feedback ---------- */
+let undoSnap=null, toastTimer=null, focusNext=false, profileUndo=false;
+function toast(msg,snap){const t=document.getElementById("toast"); undoSnap=snap||null;
+ t.innerHTML='<span>'+esc(msg)+'</span>'+(snap?'<button class="link" data-act="undo">Undo</button>':'');
+ t.classList.add("show"); clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>{t.classList.remove("show"); undoSnap=null;},snap?7000:3500);}
+
+/* ---------- views ---------- */
+const op=k=>S.open&&S.open[k]?" open":"";
+const scene=(a,t)=>'<div class="eyebrow scene-id">Storyboard scene '+a+'</div><h1 tabindex="-1">'+t+'</h1>';
+const optBtn=(act,v,label,on,extra)=>'<button class="opt" data-act="'+act+'" data-v="'+esc(v)+'" aria-pressed="'+(on?"true":"false")+'" '+(extra||"")+'>'+label+'</button>';
+const modeName={free:"Free",assisted:"Assisted",assigned:"Assigned"};
+const modeText={free:"You form the group yourselves. Commitly checks group-level skill coverage before you confirm.",assisted:"You pick one or two classmates you trust. Commitly suggests the rest and explains why. You keep the final say.",assigned:"The professor assigns the groups. You can propose one swap."};
+
+function vProject(){return '<div class="card">'+scene(1,"A new group project is posted")+
+ '<p>Project announcement: complete the group project and present your results. Groups must be formed before the deadline below. The skills listed are the ones this project needs.</p>'+
+ '<div class="facts"><div class="fact"><small>Group size</small><b>'+size()+' students</b></div><div class="fact"><small>Form your group by</small><b>'+deadlineText()+'</b></div><div class="fact"><small>Formation mode</small><b>'+modeName[mode()]+'</b></div><div class="fact" style="grid-column:1/-1"><small>Skills this project needs</small><b>'+(req().length?req().map(s=>s+(nice(s)?" (nice to have)":"")).join(", "):"None set")+'</b></div></div>'+
+ '<div class="note info"><b>How groups are formed in this course</b><p>'+modeText[mode()]+'</p></div>'+
+ '<ol class="how" aria-label="How Commitly works"><li><b>1 · Your skills</b><span>Fill them in once, then confirm what this project needs</span></li>'+
+ '<li><b>2 · Your group</b><span>'+{free:"You choose, Commitly shows how your skills fit together",assisted:"Start from people you know, Commitly suggests teammates to cover missing skills",assigned:"See your assigned group, propose one swap if needed"}[mode()]+'</span></li>'+
+ '<li><b>3 · A good start</b><span>Goal, roles and first meeting, then a one-minute check-in in week two</span></li></ol>'+
+ '<p class="muted small">Commitly opens inside iCorsi with your USI login. No separate app, no new account.</p>'+
+ '<div class="row"><button class="btn" data-act="go" data-v="profile">Open Commitly</button></div></div>';}
+
+/* One skill row: the five levels, and a line that says in words what the chosen level means. */
+const SOFT_HELP={"Communication":"Explain ideas clearly and keep teammates informed.","Teamwork":"Collaborate, listen and contribute to shared work.","Coordination":"Organise tasks and help the group make decisions.","Time management":"Plan work and meet agreed deadlines.","Presenting":"Explain the group’s work to an audience."};
+function skillRow(s){const l=S.base.lv[s], scale=SOFT.includes(s)?SOFT_LEVELS:LEVELS;
+ const options=(from,to)=>scale.slice(from,to).map((x,j)=>{const i=from+j;return optBtn("lvl",s+"|"+i,x[1],l===i,'title="'+esc(x[0])+'" aria-label="'+esc(s+": "+x[0]+(i>=STRONG?", counts as covered":", not yet counted as covered"))+'"');}).join("");
+ return '<div class="skillrow"><b>'+s+(req().includes(s)?' <span class="pill">'+(nice(s)?'Nice to have':'Must cover')+'</span>':'')+'</b>'+(SOFT_HELP[s]?'<span class="small muted">'+SOFT_HELP[s]+'</span>':'')+'<div class="coverage-options" role="group" aria-label="Experience in '+s+'"><div class="coverage-set"><span class="coverage-label">Building experience</span><div class="opts">'+options(0,STRONG)+'</div></div><div class="coverage-set covered"><span class="coverage-label">Counts as covered</span><div class="opts">'+options(STRONG,scale.length)+'</div></div></div><small class="'+(l>=STRONG?'fitline':'muted')+'">'+(l===undefined?"Not answered yet":esc(levelFor(s,l)[0])+(l>=STRONG?' · Covered':' · Not yet counted as covered'))+'</small></div>';}
+
+function optionalPreferences(){const p=S.profile;
+ const more=(EXPECT.target||EXPECT.style)?'<details class="more" data-k="more"'+op("more")+'><summary>Optional: target grade and working style</summary><div class="stack">'+
+   (EXPECT.target?'<fieldset><legend>Target grade<span>Optional. Used only as a minor matching preference</span></legend><div class="opts">'+GRADES.map(g=>optBtn("target",g,g,p.target===g)).join("")+optBtn("target","skip","Prefer not to say",p.target==null)+'</div></fieldset>':"")+
+   (EXPECT.style?'<fieldset><legend>How do you like to work?<span>Optional. Used only as a minor matching preference</span></legend><div class="opts">'+STYLES.map((s,i)=>optBtn("style",i,s,p.style===i)).join("")+optBtn("style","skip","Prefer not to say",p.style==null)+'</div></fieldset>':"")+
+   '</div></details>':"";
+ return more;
+}
+
+/* Base profile: the current project's skills first; the rest are optional. */
+function vBase(){const done=SKILLS.filter(s=>S.base.lv[s]!==undefined).length, R=req(), remaining=SKILLS.filter(s=>!R.includes(s)), missing=R.filter(s=>S.base.lv[s]===undefined).length;
+ const group=(title,list)=>list.length?'<div class="stack"><h3>'+title+'</h3>'+list.map(skillRow).join("")+'</div>':'';
+ return '<div class="card">'+scene(2,"Your skills")+
+ '<p class="muted">Fill in your skills once, for every course. Start with what this project needs. You can add other skills now or later. Course experience is valuable, even when it does not yet count as independent coverage.</p>'+
+ (R.length?'<div class="stack"><div class="row between"><h2>Skills for this project</h2><span class="small muted">'+(R.length-missing)+' of '+R.length+' answered</span></div>'+R.map(skillRow).join("")+'</div>':'<p class="small muted">No project skills have been requested yet. Add any skills you have.</p>')+
+ '<details class="more" data-k="extra-skills"'+op("extra-skills")+'><summary>Add more skills ('+remaining.filter(s=>S.base.lv[s]!==undefined).length+' of '+remaining.length+' answered)</summary><div class="stack">'+group("Soft skills",remaining.filter(s=>SOFT.includes(s)))+group("Specific skills",remaining.filter(s=>HARD.includes(s)))+'</div></details>'+
+ optionalPreferences()+profilePreview(true)+
+ '<div class="row"><button class="btn" data-act="savebase" '+(missing?'disabled':'')+'>'+(missing?'Answer '+missing+' more project skill'+(missing===1?'':'s'):'Save my skills and continue')+'</button><span class="muted small">'+done+' of '+SKILLS.length+' answered in total</span></div></div>';}
+
+function profilePreview(compact=false){
+ const R=req(), p=S.profile, strong=R.filter(s=>S.base.lv[s]>=STRONG), pending=R.filter(s=>S.base.lv[s]===undefined).length;
+ const contribution=strong.length?"You can contribute "+strong.join(", ")+".":pending?"Answer the project skills to complete this preview.":"No project skill meets the coverage threshold yet. You can still contribute and learn.";
+ return '<div class="preview" aria-label="Preview of your profile"><span class="eyebrow">What your teammates will see</span><p><b>'+esc(contribution)+'</b></p>'+
+ (R.length?'<p class="small">'+R.filter(s=>S.base.lv[s]!==undefined).map(s=>esc(s)+': '+esc(levelFor(s,S.base.lv[s])[1])).join(' · ')+'</p>':'')+
+ (compact?'<p class="small muted">Only your group sees your individual answers. Before review, classmates see matching reasons only.</p>':'')+
+ (EXPECT.target&&(!compact||p.target!=null)?'<div class="row small"><span class="muted">Target grade</span><b>'+(p.target??"Not shared")+'</b></div>':'')+
+ (EXPECT.style&&(!compact||p.style!=null)?'<div class="row small"><span class="muted">Working style</span><b>'+(STYLES[p.style]||"Not shared")+'</b></div>':'')+'</div>';
+}
+/* Project profile: the skills this project needs, filled in from the base profile. Confirm with one tap, or edit. */
+function vProfile(){
+ if(!S.baseDone||S.editBase) return vBase();
+ const p=S.profile, R=req(), ok=profileOk(), ed=S.editProj, missing=R.filter(s=>S.base.lv[s]===undefined);
+ const rows=R.length?'<div class="stack"><h3>Skills this project needs</h3>'+R.map(s=>{const l=S.base.lv[s];
+   return (ed||l===undefined)?skillRow(s):'<div class="sumrow"><b>'+s+(nice(s)?' <span class="pill">Nice to have</span>':'')+'</b><span class="pill '+(l>=STRONG?"good":"")+'">'+levelFor(s,l)[0]+'</span></div>';}).join("")+'</div>':
+   '<p class="muted small">This project does not ask for specific skills.</p>';
+ const more=optionalPreferences();
+ const intro=missing.length?"Commitly filled in what it already knows. Answer the "+missing.length+" skill"+(missing.length>1?"s":"")+" it does not know yet.":"Filled in from your skills. Check that it still looks right.";
+ return '<div class="card">'+scene(2,"Your profile for this project")+'<p class="muted">'+intro+' Your individual answers are intended for your group only.</p>'+
+ (ed?'<p class="note info small">Changes are saved to your skills for every course.</p>':"")+rows+more+
+ profilePreview()+
+ '<div class="row"><button class="btn" data-act="go" data-v="team" '+(ok?"":"disabled")+'>'+(ed?"Save and continue":"Looks right, continue")+'</button>'+
+   (R.length?'<button class="btn ghost" data-act="editproj">'+(ed?"Done editing":"Edit these skills")+'</button>':"")+
+   '<button class="link" data-act="editbase">Edit all my skills</button>'+(ok?"":'<span class="muted small">Answer the remaining project skills to continue.</span>')+'</div></div>';}
+
+function personRow(p,on,canPick){
+ return '<div class="person'+(on?" on":"")+'"><div class="av">'+ini(p.id)+'</div><div class="who"><b>'+p.name+'</b><small>Enrolled in this course</small></div>'+
+ '<button class="btn sm '+(on?"":"ghost")+'" data-act="pick" data-v="'+p.id+'" '+(!on&&!canPick?"disabled":"")+'>'+(on?"Remove":"Add")+'</button></div>';}
+const privacyNote='<p class="muted small">Profiles are private: before group review, only matching reasons are shown.</p>';
+
+function alternativePool(skill){return PEOPLE.filter(p=>!members().includes(p.id)&&!S.declined.includes(p.id)&&(!skill||lvl(p.id,skill)>=STRONG));}
+function gapSeat(skill){
+ const pool=alternativePool(skill), ids=members();
+ const options=S.suggested.flatMap(out=>pool.map(p=>{const rest=ids.filter(i=>i!==out);return {out, f:fit(p.id,rest), gaps:uncovered(rest.concat(p.id)).length};}));
+ options.sort((a,b)=>a.gaps-b.gaps||b.f.score-a.f.score);
+ return options[0]?.out||null;
+}
+function alternativeCards(out,skill=null){
+ const rest=members().filter(i=>i!==out), original=fit(out,rest), pool=alternativePool(skill);
+ const ranked=pool.map(p=>({p,f:fit(p.id,rest)})).sort((a,b)=>uncovered(rest.concat(a.p.id)).length-uncovered(rest.concat(b.p.id)).length||b.f.score-a.f.score).slice(0,2);
+ const describe=(id,f)=>{const gaps=uncovered(rest.concat(id)), lost=original.meta.adds.filter(s=>!f.meta.adds.includes(s));return '<p class="small"><b>'+f.meta.after+' of '+f.meta.total+' project skills covered</b></p><p class="small">'+(f.meta.fills.length?'Adds required: '+f.meta.fills.join(', ')+'. ':'')+(f.meta.niceFills.length?'Adds nice to have: '+f.meta.niceFills.join(', ')+'. ':'')+(f.meta.backup.length?f.meta.backup.join(', ')+'. ':'')+(gaps.length?'Still missing: '+gaps.join(', ')+'.':'All must-cover skills covered.')+'</p>'+(lost.length?'<p class="small tradeoff">Compared with '+first(out)+', loses coverage of '+lost.join(', ')+'.</p>':'');};
+ return '<div class="alternatives stack" aria-label="'+(skill?'Alternatives for '+esc(skill):'Teammate alternatives')+'" tabindex="-1"><h3>Compare alternatives for this seat</h3><p class="small muted">'+(skill?'These alternatives cover '+esc(skill)+'. Comparing '+esc(P(out).name)+'\'s seat preserves your original picks and keeps as many must-cover skills as possible. ':'')+'Other teammates stay the same. Compare group-level skill coverage before choosing.</p><div class="preview"><b>Keep '+P(out).name+'</b>'+describe(out,original)+'</div>'+ranked.map(({p,f})=>'<div class="preview"><b>'+p.name+'</b>'+describe(p.id,f)+'<div><button class="btn sm ghost" data-act="choosealt" data-v="'+out+'|'+p.id+'">Choose '+first(p.id)+'</button></div></div>').join('')+'<div><button class="link" data-act="closealt">Keep current suggestion</button></div></div>';
+}
+function refreshReasons(){const ids=members(); S.why={};S.sum={};S.meta={}; for(const id of S.suggested){const f=fit(id,ids.filter(i=>i!==id));S.why[id]=f.why;S.sum[id]=f.sum;S.meta[id]=f.meta;}}
+
+function vTeam(){
+ const m=mode(), seats=size()-1;
+ if(m==="assigned") return vAssigned();
+ if(m==="free"){const full=S.picked.length>=seats;
+  return '<div class="card">'+scene(3,"Choose your teammates")+'<p class="muted">Free mode: you choose all '+seats+' teammates. Before you confirm, Commitly shows how the skills of the whole group fit together and points out any gap.</p>'+privacyNote+
+  '<div class="people">'+PEOPLE.map(p=>personRow(p,S.picked.includes(p.id),!full)).join("")+'</div>'+
+  '<div class="row"><button class="btn" data-act="go" data-v="review" '+(full?"":"disabled")+'>Review the group</button><span class="muted small">'+S.picked.length+' of '+seats+' chosen</span></div></div>';}
+ const maxTrust=Math.min(2,seats);
+ if(!S.filling){const full=S.picked.length>=maxTrust;
+  return '<div class="card">'+scene(3,"Start from people you know")+'<p class="muted">Add one or two classmates you trust, or start alone. Commitly suggests classmates who cover the skills your group still needs. You can review each suggestion before confirming.</p>'+privacyNote+
+  '<div class="people">'+PEOPLE.map(p=>personRow(p,S.picked.includes(p.id),!full)).join("")+'</div>'+
+  '<div class="row">'+(S.picked.length?'<button class="btn" data-act="fill">Submit my picks</button>':'<button class="btn" data-act="fill">I don\'t know anyone yet</button>')+'<span class="muted small">'+S.picked.length+' of up to '+maxTrust+' trusted classmates added</span></div></div>';}
+ const ids=members(), sug=S.suggested;
+ return '<div class="card">'+scene(4,"Your group, completed with reasons")+
+ '<p class="muted">'+(S.picked.length?"You started from "+S.picked.map(first).join(" and ")+". ":"You started without anyone you know, like many students new to a course. ")+'Commitly filled the other seats based on the skills your group needs. Suggestions prioritise missing must-cover skills, then backups. Each card shows what that person adds compared with the same group without them.</p>'+
+ (sug.length?sug.map(id=>{const m=(S.meta||{})[id];
+   return '<div class="suggest"><div class="row"><div class="av">'+ini(id)+'</div><div><h2>'+P(id).name+'</h2><span class="muted small">Suggested by Commitly</span></div></div>'+
+   (m&&(m.adds.length||m.backup.length)?'<div class="row" aria-label="What this person adds">'+m.adds.map(s=>'<span class="pill good">+ '+s+(nice(s)?" (nice to have)":"")+'</span>').join("")+m.backup.map(x=>'<span class="pill">'+esc(x)+'</span>').join("")+'</div>':"")+
+   (m&&m.total?'<div class="stack" style="gap:4px"><span class="small">Skills covered by the group: <b>'+m.before+' of '+m.total+'</b>, with '+first(id)+' <b>'+m.after+' of '+m.total+'</b></span><div class="meter" aria-hidden="true"><i style="width:'+Math.round(m.after/m.total*100)+'%"></i></div></div>':"")+
+   (S.sum&&S.sum[id]&&(!m||(!m.adds.length&&!m.backup.length))?'<p class="fitline">'+S.sum[id]+'</p>':"")+
+   '<details data-k="why-'+id+'"'+op("why-"+id)+'><summary>Why this person</summary><ul class="why">'+(S.why[id]||[]).map(w=>'<li><span>'+esc(w)+'</span></li>').join("")+'</ul></details>'+
+   '<div class="row"><button class="btn sm ghost" data-act="replace" data-v="'+id+'">Compare alternatives</button><span class="muted small">You keep the final say.</span></div>'+(S.alt===id?alternativeCards(id):"")+'</div>';}).join(""):'<div class="note ok"><b>Your picks already fill the group</b></div>')+
+ (ids.length<size()?'<div class="note"><b>Not enough students to fill the group</b><p>Change your picks or ask teaching staff for support.</p></div>':"")+
+ '<div class="row"><button class="btn" data-act="go" data-v="review" '+(ids.length<size()?"disabled":"")+'>Review the group</button><button class="btn ghost" data-act="unfill">Change my picks</button></div></div>';}
+
+function vAssigned(){const ids=members(), sw=S.swap, outside=PEOPLE.filter(p=>!ids.includes(p.id));
+ let swapUI;
+ if(!sw) swapUI='<div class="row"><label for="swap-out" class="small">Swap</label><select id="swap-out">'+ids.filter(i=>i!=="me").map(i=>'<option value="'+i+'">'+P(i).name+'</option>').join("")+'</select><label for="swap-in" class="small">for</label><select id="swap-in">'+outside.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join("")+'</select><button class="btn sm ghost" data-act="swap">Send the proposal</button></div><p class="muted small">One proposal per student. The professor decides.</p>';
+ else if(sw.status==="pending") swapUI='<div class="note info"><b>Proposal sent</b><p>'+P(sw.out).name+' for '+P(sw.in).name+'. Waiting for the professor.</p></div>';
+ else swapUI='<div class="note '+(sw.status==="approved"?"ok":"")+'"><b>Proposal '+sw.status+'</b><p>'+(sw.status==="approved"?P(sw.in).name+" joined your group.":"Your group stays as assigned.")+'</p></div>';
+ const ex=i=>(EXPECT.target||EXPECT.style)?'<small>'+[EXPECT.target&&P(i).target!=null?"Aims for "+P(i).target:"",EXPECT.style&&P(i).style!=null?STYLES[P(i).style]:""].filter(Boolean).join(" · ")+'</small>':"";
+ return '<div class="card">'+scene(3,"Your assigned group")+'<p class="muted">Assigned mode: the professor formed the groups. You see everyone\'s profile before the work starts. If a must-cover skill is missing or another flag is raised, the group goes to teaching staff for review.</p>'+
+ '<div class="people">'+ids.filter(i=>i!=="me").map(i=>'<div class="person on"><div class="av">'+ini(i)+'</div><div class="who"><b>'+P(i).name+'</b>'+(req().length?'<small>'+brings(i)+'</small>':"")+'</div></div>').join("")+'</div>'+
+ '<div class="stack"><h3>Propose a swap</h3>'+swapUI+'</div>'+
+ '<div class="row"><button class="btn" data-act="go" data-v="review">Review the group</button></div></div>';}
+
+/* Expectations table: only the optional answers that are switched on. */
+function groupTable(ids){return '<div class="tablewrap"><table class="gt"><thead><tr><th>Member</th>'+(EXPECT.target?'<th>Target</th>':'')+(EXPECT.style?'<th>Working style</th>':'')+'</tr></thead><tbody>'+ids.map(i=>{const p=P(i);return '<tr><td data-l="Member"><b>'+(i==="me"?"You (Erica)":p.name)+'</b></td>'+(EXPECT.target?'<td class="num" data-l="Target">'+(p.target??"Not shared")+'</td>':'')+(EXPECT.style?'<td data-l="Style">'+(STYLES[p.style]||"Not shared")+'</td>':'')+'</tr>';}).join("")+'</tbody></table></div>';}
+
+/* Skill matrix: people in rows, required skills in columns, the text of each cell is the level. */
+function matrix(ids){const R=req(); if(!R.length) return "";
+ const lab=(s,l)=>levelFor(s,l)[1];
+ const summary=s=>{const h=strongOf(ids,s);return h.length===0?[nice(s)?"":"warn","Not covered"]:h.length===1?["","Only "+who(h[0])]:["good","Covered by "+h.length];};
+ const mobile='<div class="mobile-matrix" aria-label="Skill coverage by skill">'+R.map(s=>{const c=summary(s);return '<section class="preview"><div class="row between"><b>'+s+'</b><span class="small muted">'+(nice(s)?"Nice to have":"Must cover")+'</span></div><div><span class="pill '+c[0]+'">'+c[1]+'</span></div>'+ids.map(i=>'<div class="row between small"><span>'+(i==="me"?"You (Erica)":P(i).name)+'</span><span class="level-tag l'+lvl(i,s)+'">'+lab(s,lvl(i,s))+'</span></div>').join("")+'</section>';}).join("")+'</div>';
+ const head='<tr><th scope="col">Member</th>'+R.map(s=>'<th scope="col">'+s+'<span class="nice">'+(nice(s)?'Nice to have':'Must cover')+'</span>'+'</th>').join("")+'</tr>';
+ const rows=ids.map(i=>'<tr><th scope="row">'+(i==="me"?"You (Erica)":P(i).name)+'</th>'+R.map(s=>{const l=lvl(i,s);return '<td class="mxc l'+l+'">'+lab(s,l)+'</td>';}).join("")+'</tr>').join("");
+ const foot='<tr><td><b>Group</b></td>'+R.map(s=>{const h=strongOf(ids,s);
+   const c=h.length===0?[nice(s)?"":"warn","Not covered"]:h.length===1?["","Only "+who(h[0])]:["good","Covered by "+h.length];
+   return '<td><span class="pill '+c[0]+'">'+c[1]+'</span></td>';}).join("")+'</tr>';
+ return '<div class="stack"><h3>Skill coverage matrix</h3><p class="small muted">Green levels count as covered: practical experience for specific skills, or independent practice for soft skills. Guided experience is a starting point. A single holder is a dependency, not a missing skill.</p><div class="tablewrap" tabindex="0" role="region" aria-label="Skill coverage matrix, scroll horizontally if needed"><table class="mx"><thead>'+head+'</thead><tbody>'+rows+'</tbody><tfoot>'+foot+'</tfoot></table></div>'+mobile+'</div>';}
+
+function coverageStaff(ids){if(!req().length) return "";
+ return '<div class="stack"><h3>Project skill coverage</h3>'+req().map(s=>{const c=strongOf(ids,s).length>0;return '<div class="row between"><span>'+s+(nice(s)?' <span class="muted small">(nice to have)</span>':'')+'</span><span class="pill '+(c?"good":nice(s)?"":"warn")+'">'+(c?"Covered":"Not covered")+'</span></div>';}).join("")+'</div>';}
+
+function glance(ids){const pos=g=>(g-6)/4*100, by={};
+ ids.filter(i=>P(i).target!=null).forEach(i=>{(by[P(i).target]=by[P(i).target]||[]).push(i);});
+ return '<div class="stack"><h3>Target grades at a glance</h3><div class="scale" role="img" aria-label="Target grades: '+ids.filter(i=>P(i).target!=null).map(i=>(i==="me"?"you":first(i))+" "+P(i).target).join(", ")+'">'+
+ GRADES.map(g=>'<span class="gl" style="left:'+pos(g)+'%">'+g+'</span>').join("")+
+ Object.keys(by).map(g=>'<span class="dots" style="left:'+pos(+g)+'%">'+by[g].map(i=>'<i class="av sm'+(i==="me"?" me":"")+'" title="'+(i==="me"?"You":P(i).name)+': '+g+'">'+ini(i)+'</i>').join("")+'</span>').join("")+
+ '</div></div>';}
+function expectBlock(ids,secondary=[]){if(!EXPECT.target&&!EXPECT.style) return "";
+ return '<details class="more" data-k="exp"'+op("exp")+'><summary>Other expectations (secondary)</summary><div class="stack">'+groupTable(ids)+(EXPECT.target&&ids.some(i=>P(i).target!=null)?glance(ids):"")+secondary.map(noteHtml).join("")+'</div></details>';}
+function gapActions(skills){
+ if(S.role!=="student"||S.step!=="review"||S.confirmed)return "";
+ if(mode()==="free")return '<div class="stack" style="margin-top:8px">'+skills.map(s=>{const n=alternativePool(s).length;return '<p class="small"><b>'+esc(s)+':</b> '+n+' classmate'+(n===1?'':'s')+' outside your group '+(n===1?'reports':'report')+' experience that counts as covered. '+(n?'Availability is not guaranteed.':'Ask staff for support.')+'</p>';}).join('')+'</div>';
+ if(mode()!=="assisted")return "";
+ return '<div class="stack" style="margin-top:8px">'+skills.map(s=>{
+  const out=gapSeat(s), n=alternativePool(s).length;
+  if(!out)return '<p class="small">'+esc(s)+': '+(n?'No suggested seat can be changed. Use Change teammates to revise your picks.':'No other classmate reports experience that counts as covered. Ask staff for support.')+'</p>';
+  return '<div><button class="btn sm ghost" data-act="findskill" data-v="'+esc(s)+'" aria-expanded="'+(S.gapSearch===s)+'">Find someone who covers '+esc(s)+'</button></div>'+(S.gapSearch===s?alternativeCards(out,s):'');
+ }).join('')+'</div>';
+}
+function noteHtml(x){let extra=x.skills?gapActions(x.skills):"";
+ if(x.lo!==undefined&&!S.confirmed){
+  extra='<div class="row small" style="margin-top:8px"><span>Propose one goal:</span>'+GRADES.filter(g=>g>=x.lo&&g<=x.hi).map(g=>optBtn("goal",g,"Aim for "+g,S.kick.goal===g)).join("")+'</div>'+
+   (S.kick.goal!==null?'<p class="small" style="margin-top:6px">Proposed: aim for '+S.kick.goal+'. Everyone confirms it at kick-off.</p>':"");}
+ return '<div class="note'+(x.flag?"":" info")+'"><b>'+x.t+'</b><p>'+x.x+'</p>'+extra+'</div>';}
+
+function vReview(){const ids=members(); if(ids.length<size()) return '<div class="card"><h1>Your group is not complete</h1><p class="muted">Fill all '+size()+' seats first.</p><div class="row"><button class="btn" data-act="go" data-v="team">Back to teammates</button></div></div>';
+ const allNotices=notices(ids), n=allNotices.filter(x=>x.lo===undefined||x.flag), secondary=allNotices.filter(x=>x.lo!==undefined&&!x.flag), ap=S.approval, fl=reviewFlags(ids);
+ const willAuto=S.settings.approval==="flagged"&&!fl.length;
+ let end;
+ if(!S.confirmed){
+  const why=willAuto?"":'<p class="muted small">'+(fl.length&&S.settings.approval==="flagged"?"The professor will look at this group because of: "+fl.join(", ").toLowerCase()+".":"The professor reviews every group in this course.")+'</p>';
+  end=why+'<div class="row"><button class="btn" data-act="confirm">'+(willAuto?"Confirm the group":"Confirm and send to the professor")+'</button><button class="btn ghost" data-act="change">'+(mode()==="assigned"?"Propose a swap":"Change teammates")+'</button></div>';
+ } else if(ap.status==="pending"){
+  end='<div class="note info"><b>Waiting for the professor</b><p>'+(ap.flags.length?"Flags: "+ap.flags.join(", ").toLowerCase()+". ":"")+'You can continue after teaching staff review your group. If staff do not answer within 48 hours, your group goes ahead.</p></div>';
+ } else if(ap.status==="rejected"){
+  end='<div class="note"><b>The professor asked for changes</b><p>'+esc(ap.reason)+'</p></div><div class="row"><button class="btn" data-act="change">Change the group</button></div>';
+ } else {
+  end='<div class="note ok"><b>Group approved</b><p>'+(ap.auto?"No flags, so Commitly approved it automatically.":"The professor approved the group.")+'</p></div><div class="row"><button class="btn" data-act="go" data-v="kickoff">Go to kick-off</button></div>';
+ }
+ return '<div class="card">'+scene(5,"Before you confirm")+'<p class="muted">Everyone in the group sees this same page. Commitly points out gaps and differences. Coverage is based on self-reported experience, not a guarantee of ability. The group decides.</p>'+matrix(ids)+
+ '<div class="stack">'+(n.length?n.map(noteHtml).join(""):'<div class="note ok"><b>No gaps found</b><p>All must-cover skills are covered in the reported profiles.</p></div>')+'</div>'+expectBlock(ids,secondary)+end+'</div>';}
+
+function pollYes(id,o){if(id==="me") return S.kick.poll.includes(o); let h=7; (id+o).split("").forEach(c=>{h=(h*31+c.charCodeAt(0))>>>0;}); return h%3!==0;}
+function vKick(){if(!approved()) return '<div class="card"><h1>Your group is not approved yet</h1><p class="muted">Confirm the group and wait for the professor if a review is needed.</p><div class="row"><button class="btn" data-act="go" data-v="review">Back to review</button></div></div>';
+ const ids=members(), d=kickDone(), n=d.filter(Boolean).length;
+ const poll='<p class="muted small">Choose a first meeting for this project only. This does not collect weekly availability or affect matching.</p>'+
+ '<div>'+POLL.map(o=>{const yes=ids.filter(i=>pollYes(i,o));
+   return '<div class="pollrow"><span class="when">'+o+'</span>'+optBtn("poll",o,"I can",S.kick.poll.includes(o))+'<span class="who small">'+yes.length+' of '+ids.length+' can come'+(yes.length?' <span class="muted">('+yes.map(first).join(", ")+')</span>':"")+'</span>'+optBtn("meeting",o,S.kick.meeting===o?"Chosen":"Choose this time",S.kick.meeting===o)+'</div>';}).join("")+'</div>';
+ const item=(i,title,body)=>'<div class="check'+(d[i]?" done":"")+'"><div class="tick" aria-hidden="true"></div><div class="body"><h2>'+title+'</h2>'+body+'</div></div>';
+ return '<div class="card">'+scene(6,"First-week checklist")+
+ '<div class="stack"><div class="row between"><span class="muted">'+n+' of 4 done</span></div><div class="meter"><i style="width:'+n*25+'%"></i></div></div>'+
+ item(0,"Agree on one goal",EXPECT.target?'<p class="muted small">Shared goal, independent of any private preferences.</p><div class="opts">'+GRADES.map(g=>optBtn("goal",g,"Aim for "+g,S.kick.goal===g)).join("")+'</div>':'<div class="opts">'+["Meet project requirements","Deliver a well-tested project","Build a strong portfolio project"].map(g=>optBtn("goal",g,g,S.kick.goal===g)).join("")+'</div>')+
+ item(1,"Choose a coordinator",'<div class="row"><label for="coord" class="small">Coordinator</label><select id="coord" data-ch="coord"><option value="">Choose a member</option>'+ids.map(i=>'<option value="'+i+'"'+(S.kick.coordinator===i?" selected":"")+'>'+(i==="me"?"Erica (you)":P(i).name)+'</option>').join("")+'</select></div><p class="muted small">The coordinator keeps the checklist moving. Commitly sends the reminders.</p>')+
+ item(2,"Pick one channel",'<div class="opts">'+CHANNELS.map(c=>optBtn("channel",c,c,S.kick.channel===c)).join("")+'</div>')+
+ item(3,"Fix the first meeting",poll)+
+ '<div class="row"><button class="btn" data-act="go" data-v="week2" '+(n===4?"":"disabled")+'>Continue to week two</button>'+(n===4?"":'<span class="muted small">Finish the four items to continue.</span>')+'</div></div>';}
+
+function vWeek(){if(!approved()) return vKick();
+ const ids=members(), c=S.checkin, late=ids[ids.length-1], answered=(c.answer&&c.skillsAnswer?1:0)+(ids.length-2)+(S.reminded?1:0), all=answered===ids.length;
+ const A=[["yes","Yes, on track"],["unsure","Not sure"],["no","No, there is a problem"]];
+ let check='<div class="opts">'+A.map(a=>optBtn("answer",a[0],a[1],c.answer===a[0])).join("")+'</div>';
+ if(c.answer&&c.answer!=="yes") check+='<fieldset><legend>What describes it best?<span>Optional</span></legend><div class="opts">'+REASONS.map((r,i)=>optBtn("reason",i,r,c.reason===i)).join("")+'</div></fieldset>';
+ if(c.answer) check+='<div class="note '+(c.answer==="yes"?"ok":"info")+'"><b>Answer saved</b><p>'+(c.answer==="yes"?"Thanks. ":"")+'Teaching staff see only the status of the group, never who answered what.</p></div>';
+ const owned=S.tasks.filter(t=>t.owner).length, ST=["To do","Doing","Done"];
+ const hint=t=>{if(!t.skill||!req().includes(t.skill)) return ""; const bf=bestFor(t.skill,ids); return '<br><small class="muted">Skill: '+esc(t.skill)+(bf?'. Best fit: '+who(bf):"")+'</small>';};
+ const tasks=S.tasks.map(t=>'<div class="task"><span class="t"><b>'+esc(t.title)+'</b>'+hint(t)+'</span><select aria-label="Owner of '+esc(t.title)+'" data-ch="owner" data-v="'+t.id+'"><option value="">No owner yet</option>'+ids.map(i=>'<option value="'+i+'"'+(t.owner===i?" selected":"")+'>'+(i==="me"?"Erica":first(i))+'</option>').join("")+'</select><button class="pill '+(t.status===2?"good":t.status===1?"":"warn")+'" style="border:0" data-act="status" data-v="'+t.id+'" title="Change status">'+ST[t.status]+'</button><button class="x" data-act="deltask" data-v="'+t.id+'">Remove</button></div>').join("");
+ return '<div class="card">'+scene(7,"Week two check-in")+'<p class="muted">Two short questions to every member, about one minute. Commitly does the chasing, so you do not have to.</p>'+
+ '<fieldset><legend>1. Is your group on track?</legend>'+check+'</fieldset>'+
+ '<fieldset><legend>2. Does your group have the skills it needs?<span>Spot a missing skill early</span></legend><div class="opts">'+[["yes","Yes"],["mostly","Mostly"],["no","No, something is missing"]].map(a=>optBtn("skillsAnswer",a[0],a[1],c.skillsAnswer===a[0])).join("")+'</div>'+
+   ((c.skillsAnswer==="no"||c.skillsAnswer==="mostly")?'<fieldset><legend>What is missing?<span>Optional</span></legend><div class="opts">'+req().concat("Another skill").map(s=>optBtn("miss",s,s,c.miss===s)).join("")+'</div></fieldset><div class="note info"><b>Noted</b><p>Your group sees which skill is missing, so you can plan how to learn it or ask for help. Staff see only a group-level support signal, not the skill you selected.</p></div>':"")+'</fieldset>'+
+   (c.answer&&c.skillsAnswer?'<div class="note ok"><b>Check-in done</b><p>Thanks, that is all for this check-in. Staff see only group-level status, never your individual answers.</p></div>':"")+
+ '<div class="row between"><span>'+answered+' of '+ids.length+' members answered'+(S.reminded?"":". "+first(late)+" has not answered yet")+'</span>'+(all?'<span class="pill good">Everyone answered</span>':S.reminded?'<span class="muted small">Waiting for your answer</span>':'<button class="btn sm ghost" data-act="remind">Let Commitly remind '+first(late)+'</button>')+'</div></div>'+
+ '<div class="card" style="margin-top:18px"><div class="eyebrow scene-id">Storyboard scene 8</div><div class="row between"><h1>Tasks with a visible owner</h1><span class="pill '+(owned===S.tasks.length&&owned?"good":"warn")+'">'+owned+' of '+S.tasks.length+' have an owner</span></div>'+
+ '<div>'+(tasks||'<p class="muted">No tasks yet.</p>')+'</div>'+
+ '<div class="row"><label for="newtask" class="small">New task</label><input type="text" id="newtask" maxlength="60" placeholder="For example: analyse the interviews"><label for="task-skill" class="small">Related skill</label><select id="task-skill"><option value="">No specific skill</option>'+req().map(s=>'<option>'+s+'</option>').join("")+'</select><button class="btn sm ghost" data-act="addtask">Add task</button></div></div>';}
+
+/* returns [pill class, label, detail, staff may contact the group] */
+function ericaStatus(){const ap=S.approval;
+ if(!S.confirmed) return ["","Forming","Group not confirmed yet",false];
+ if(ap.status==="pending") return ["warn","Waiting for approval",ap.flags.length?"Flags: "+ap.flags.join(", ").toLowerCase():"Every group is reviewed",false];
+ if(ap.status==="rejected") return ["warn","Changes requested",ap.reason,false];
+ const k=kickDone().filter(Boolean).length, c=S.checkin;
+ if(uncovered(members()).length)return ["warn","Approved with skill gap","Staff approved the group; a must-cover skill remains missing",true];
+ if(!c.answer||!c.skillsAnswer) return ["","Approved","Kick-off checklist "+k+" of 4. Check-in not complete",false];
+ if(c.skillsAnswer==="no") return ["warn","Skill support needed","Group reports a skill gap",true];
+ if(c.answer==="no") return ["warn","Reports a problem","Group reports a problem",true];
+ if(c.answer==="unsure"||c.skillsAnswer==="mostly") return ["warn","Unsure","Group may need support",true];
+ if(c.answer==="yes"&&c.skillsAnswer==="yes") return ["good","On track","Check-in answered",false];
+ return ["good","Approved",(ap.auto?"Approved automatically. ":"")+"Kick-off checklist "+k+" of 4",false];}
+
+function approvalCard(){const ap=S.approval; if(!S.confirmed||ap.status!=="pending") return "";
+ const ids=members();
+ return '<div class="card"><div class="eyebrow">Group approval</div><h1>Group 02 is waiting for your decision</h1>'+
+ '<p class="muted">'+(ap.flags.length?"Sent for review because of: "+ap.flags.join(", ").toLowerCase()+".":"Your course setting asks you to review every group.")+"</p>"+
+ '<p class="muted small">You see the flags and whether the required skills are covered, never the members\' individual answers.</p>'+coverageStaff(ids)+
+ '<div class="row"><button class="btn" data-act="approve">Approve the group</button><label for="rej-reason" class="small">or ask for changes:</label><select id="rej-reason">'+REJECTS.map(r=>'<option>'+r+'</option>').join("")+'</select><button class="btn ghost" data-act="reject">Send back</button></div></div>';}
+
+function vStaff(){const st=S.settings, mine=members(), full=mine.length>=size();
+ const roster=["luca","sofia","matteo","tomas","noah","giulia","amir","marco","lena","yuki","elena"];
+ let others=roster.filter(id=>!mine.includes(id)), rows=[];
+ const act=id=>S.contacted[id]?'<span class="pill">Staff reached out</span>':'<button class="btn sm ghost" data-act="contact" data-v="'+id+'">Contact the group</button>';
+ const demoRow=(label,ids,id,progress)=>{
+   const gaps=uncovered(ids), flags=reviewFlags(ids);
+   if(flags.length)return [label,ids,"warn","Waiting for approval",gaps.length?"Missing must-cover skills. Staff review needed.":"Flags: "+flags.join(", ").toLowerCase(),""];
+   if(st.approval==="all")return [label,ids,"warn","Waiting for approval","Every group is reviewed",""];
+   if(progress==="problem")return [label,ids,"warn","Reports a problem","Group reports a coordination problem",act(id)];
+   return [label,ids,"good","On track","Check-in answered by all",""];
+ };
+ const g1=others.splice(0,Math.min(size(),others.length));
+ if(g1.length===size())rows.push(demoRow("Group 01",g1,"g1","track"));else others.unshift(...g1);
+ if(full){const e=ericaStatus(); rows.push(["Group 02",mine,e[0],e[1],e[2],e[3]?act("g2"):""]);}
+ let groupNumber=3;
+ while(others.length>=size()){const g=others.splice(0,size());const id="g"+groupNumber;rows.push(demoRow("Group "+String(groupNumber).padStart(2,"0"),g,id,groupNumber%2===0?"track":"problem"));groupNumber++;}
+ if(S.autoGroup&&others.length){rows.push(["Group "+String(groupNumber).padStart(2,"0"),others.slice(),"","Suggested by Commitly","Waiting for the students to accept",""]); others=[];}
+ const lone=(full?[]:mine).concat(others), sw=S.swap;
+ const gapGroups=rows.filter(r=>uncovered(r[1]).length>0).length;
+ const coverageCell=ids=>{const gaps=uncovered(ids), total=must().length, n=total-gaps.length;return '<div class="staff-coverage"><b>'+n+' of '+total+'</b>'+(total?'<div class="meter" aria-hidden="true"><i style="width:'+Math.round(n/total*100)+'%"></i></div>':'')+'<span class="small '+(gaps.length?'tradeoff':'muted')+'">'+(gaps.length?'Missing: '+esc(gaps.join(', ')):total?'All covered':'None required')+'</span></div>';};
+ const overview='<div class="staff-summary"><div class="fact"><small>Groups listed</small><b>'+rows.length+'</b></div><div class="fact"><small>Groups with uncovered must-cover skills</small><b>'+gapGroups+' of '+rows.length+'</b></div><div class="fact"><small>Students without a group or suggestion</small><b>'+lone.length+'</b></div></div>';
+ const same=k=>PRESETS[k].length===req().length&&PRESETS[k].every(s=>req().includes(s));
+ return '<div class="grid"><div class="stack" style="gap:18px">'+approvalCard()+'<div class="card"><div class="eyebrow scene-id">Storyboard scene 9</div><h1>Group status for teaching staff</h1><p class="muted">You see group-level status and skill coverage, never individual answers. Coverage is calculated from the reported skills of each listed group.</p>'+
+ overview+'<div class="tablewrap" tabindex="0" role="region" aria-label="Group status and skill coverage"><table><thead><tr><th>Group</th><th>Members</th><th>Must-cover skills</th><th>Status</th><th>Detail</th><th></th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+r[0]+'</b></td><td>'+nm(r[1])+'</td><td>'+coverageCell(r[1])+'</td><td><span class="pill '+r[2]+'">'+r[3]+'</span></td><td class="muted">'+r[4]+'</td><td>'+r[5]+'</td></tr>').join("")+'</tbody></table></div></div>'+
+ '<div class="card"><h2>Students without a group</h2>'+(lone.length?'<p>'+lone.length+' student'+(lone.length>1?"s":"")+' still without a group: '+nm(lone)+'.</p><div class="row"><button class="btn sm" data-act="autogroup" '+(others.length?"":"disabled")+'>Suggest a group before the deadline</button><span class="muted small">Formation deadline: '+deadlineText()+'</span></div>':'<div class="note ok"><b>Everyone has a group or a suggestion</b><p>Nobody is left out before the formation deadline.</p></div>')+'</div>'+
+ (sw?'<div class="card"><h2>Swap proposals</h2><p>Erica Ferrari proposes to swap '+P(sw.out).name+' for '+P(sw.in).name+'.</p>'+(sw.status==="pending"?'<div class="row"><button class="btn sm" data-act="swapans" data-v="approved">Approve</button><button class="btn sm ghost" data-act="swapans" data-v="declined">Decline</button></div>':'<span class="pill '+(sw.status==="approved"?"good":"")+'">'+sw.status[0].toUpperCase()+sw.status.slice(1)+'</span>')+'</div>':"")+
+ '</div><div class="card tight"><h2>Course setup</h2><p class="muted small">Changing the size, the mode or the skills restarts group formation.</p>'+
+ '<div class="stack"><label for="set-size" class="small"><b>Group size</b></label><select id="set-size" data-ch="size">'+[2,3,4,5,6].map(n=>'<option'+(n===st.size?" selected":"")+'>'+n+'</option>').join("")+'</select></div>'+
+ '<div class="stack"><label for="set-deadline" class="small"><b>Formation deadline</b></label><input type="date" id="set-deadline" data-ch="deadline" value="'+st.deadline+'"></div>'+
+ '<fieldset><legend>Skills this project needs<span>'+req().length+' of 4 selected</span></legend><div class="opts">'+Object.keys(PRESETS).map(k=>optBtn("preset",k,k,same(k))).join("")+'</div><span class="muted small">Soft skills</span><div class="opts">'+SOFT.map(s=>optBtn("reqskill",s,s,req().includes(s),req().length>=4&&!req().includes(s)?"disabled":"")).join("")+'</div><span class="muted small">Specific skills</span><div class="opts">'+HARD.map(s=>optBtn("reqskill",s,s,req().includes(s),req().length>=4&&!req().includes(s)?"disabled":"")).join("")+'</div></fieldset>'+
+ (req().length?'<fieldset><legend>How much does each skill matter?<span>Only missing must-cover skills trigger skill review</span></legend><p class="soft-advice">Soft skills default to nice to have when added individually. Mark them must cover only when essential to a deliverable.</p>'+req().map(s=>'<div class="row between small"><span>'+s+'</span><span class="opts">'+optBtn("prio",s+"|must","Must cover",!nice(s))+optBtn("prio",s+"|nice","Nice to have",nice(s))+'</span></div>'+(SOFT.includes(s)&&!nice(s)?'<p class="soft-advice">This is a soft skill. Self-reported experience may be common and less useful for distinguishing matches.</p>':"")).join("")+'</fieldset>':"")+
+ '<fieldset><legend>Group approval</legend>'+[["flagged","Only groups with flags","Skipped when nothing needs a look"],["all","Every group","You approve each group"]].map(a=>'<button class="opt" style="text-align:left" data-act="apprmode" data-v="'+a[0]+'" aria-pressed="'+(st.approval===a[0])+'"><b>'+a[1]+'</b><br><span class="small">'+a[2]+'</span></button>').join("")+'</fieldset>'+
+ '<fieldset><legend>Formation mode</legend>'+["free","assisted","assigned"].map(m=>'<button class="opt" style="text-align:left" data-act="mode" data-v="'+m+'" aria-pressed="'+(st.mode===m)+'"><b>'+modeName[m]+'</b><br><span class="small">'+{free:"Students form the group, the app informs.",assisted:"The app suggests, students accept.",assigned:"You assign, students can propose a swap."}[m]+'</span></button>').join("")+'</fieldset></div></div>';}
+
+function sidebar(){const ids=members(), ap=S.approval, showP=["review","kickoff","week2"].includes(S.step);
+ const pill=S.confirmed?(ap.status==="approved"?["good","Approved"]:ap.status==="rejected"?["warn","Changes needed"]:["","Waiting"]):["",ids.length+" of "+size()];
+ return '<aside class="card tight"><div class="row between"><h2>Your group</h2><span class="pill '+pill[0]+'">'+pill[1]+'</span></div>'+
+ '<div class="people">'+ids.map(i=>'<div class="row" style="flex-wrap:nowrap"><div class="av'+(i==="me"?" me":"")+'">'+ini(i)+'</div><div class="small"><b>'+(i==="me"?"Erica (you)":P(i).name)+'</b>'+(showP||i==="me"?'<br><span class="muted">'+(req().length?strongNames(i):"")+'</span>':"")+'</div></div>').join("")+
+ Array.from({length:Math.max(0,size()-ids.length)},()=>'<div class="row muted small"><div class="av" style="background:none;border:1px dashed var(--line)"></div>Open seat</div>').join("")+'</div>'+
+ (req().length?'<div class="stack"><h3>Skills the project needs</h3><span class="small muted">'+(must().length-uncovered(ids).length)+' of '+must().length+' must-cover skills covered</span>'+req().map(s=>{const h=strongOf(ids,s), open=ids.length<size();return '<div class="row small" style="gap:4px 8px"><span>'+s+'</span><span class="pill '+(h.length?"good":(open||nice(s))?"":"warn")+'">'+(h.length?(showP?h.map(i=>first(i)).join(", "):"Covered"):open?"Still needed":nice(s)?"Nice to have":"Not covered")+'</span></div>';}).join("")+'</div>':"")+
+ (approved()&&S.kick.meeting?'<p class="small"><b>First meeting:</b> '+S.kick.meeting+(S.kick.channel?" · "+S.kick.channel:"")+'</p>':"")+
+ '<p class="muted small">Mode: '+modeName[mode()]+'. Deadline: '+deadlineText()+'.</p></aside>';}
+
+function render(){
+ document.body.classList.toggle("facilitator",facilitator);
+ const active=document.activeElement, key=active&&active.id, act=active&&active.dataset.act, val=active&&active.dataset.v, change=active&&active.dataset.ch;
+ document.getElementById("role-student").setAttribute("aria-pressed",S.role==="student");
+ document.getElementById("role-staff").setAttribute("aria-pressed",S.role==="staff");
+ const app=document.getElementById("app");
+ function restoreFocus(){if(focusNext){focusNext=false;const h=app.querySelector("h1");if(h){h.tabIndex=-1;h.focus({preventScroll:true});}return;}const el=(key&&document.getElementById(key))||[...app.querySelectorAll("[data-act],[data-ch]")].find(x=>(act&&x.dataset.act===act||change&&x.dataset.ch===change)&&x.dataset.v===val);if(el&&!el.disabled)el.focus({preventScroll:true});}
+ if(S.role==="staff"){app.innerHTML=vStaff();restoreFocus();save();return;}
+ const idx=STEPS.findIndex(s=>s[0]===S.step);
+ const rail='<nav class="steps" aria-label="Steps">'+STEPS.map((s,i)=>'<button data-act="go" data-v="'+s[0]+'" class="'+(i<S.max||(i<idx)?"done":"")+'" '+(i===idx?'aria-current="step"':"")+' '+(i>S.max?"disabled":"")+'><small>'+(i<idx?"Done":"Step "+(i+1))+'</small><b>'+s[1]+'</b></button>').join("")+'</nav>';
+ const view={project:vProject,profile:vProfile,team:vTeam,review:vReview,kickoff:vKick,week2:vWeek}[S.step]();
+ const mids=members(), ap=S.approval, st=S.confirmed?(ap.status==="approved"?["good","Approved"]:ap.status==="rejected"?["warn","Changes needed"]:["","Waiting"]):["",mids.length+" of "+size()];
+ const mini='<div class="mini" aria-hidden="true">'+mids.map(i=>'<span class="av'+(i==="me"?" me":"")+'">'+ini(i)+'</span>').join("")+'<span class="lbl">Your group</span><span class="pill '+st[0]+'">'+st[1]+'</span></div>';
+ app.innerHTML='<div class="stack" style="gap:18px">'+rail+mini+'<div class="grid"><div>'+view+'</div>'+sidebar()+'</div></div>';
+ const rl=app.querySelector(".steps"), cur=rl&&rl.querySelector("[aria-current]"); if(cur) rl.scrollLeft=cur.offsetLeft-rl.clientWidth/2+cur.clientWidth/2;
+ restoreFocus();
+ save();
+}
+
+const toggle=(arr,v,max)=>{const i=arr.indexOf(v); if(i>=0) arr.splice(i,1); else if(!max||arr.length<max) arr.push(v);};
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-act]"); if(!b||b.disabled) return;
+ const a=b.dataset.act, v=b.dataset.v, p=S.profile, before=JSON.stringify(S);
+ let msg=null, undo=false;
+ const carried=["lvl","target","style"].includes(a)&&profileUndo&&undoSnap?undoSnap:null;
+ if(a!=="undo"&&undoSnap&&!carried){undoSnap=null;profileUndo=false;document.getElementById("toast").classList.remove("show");}
+ switch(a){
+  case "undo": if(undoSnap){S=Object.assign(fresh(),JSON.parse(undoSnap)); undoSnap=null; msg="Restored";} break;
+  case "replace": S.alt=S.alt===v?null:v; break;
+  case "findskill": if(mode()==="assisted"&&!S.confirmed&&S.step==="review"&&uncovered(members()).includes(v)&&gapSeat(v)){S.gapSearch=S.gapSearch===v?null:v;} break;
+  case "closealt": S.alt=null; S.gapSearch=null; break;
+  case "choosealt": {const [out,inn]=v.split("|"); if(!S.suggested.includes(out)||members().includes(inn))break; S.suggested=S.suggested.map(x=>x===out?inn:x); S.alt=null;S.gapSearch=null;refreshReasons();S.confirmed=false;resetApproval();S.max=Math.min(S.max,3);msg=P(inn).name+" replaces "+P(out).name+". Other teammates unchanged.";undo=true;break;}
+  case "theme": {if(!facilitator)break;const dark=document.documentElement.dataset.theme?document.documentElement.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.dataset.theme=dark?"light":"dark";break;}
+  case "role": S.role=v; focusNext=true; break;
+  case "restart": if(facilitator){S=fresh(); msg="Demo restarted"; focusNext=true;window.scrollTo(0,0);} break;
+  case "scenario": if(loadScenario(v)){msg="Scenario loaded: "+({normal:"Normal start",gap:"Group with a skill gap",staff:"Professor review"}[v]);focusNext=true;window.scrollTo(0,0);} break;
+  case "go": S.gapSearch=null; if(v==="team"&&(!S.baseDone||!profileOk())){go("profile");focusNext=true;break;} if(S.step==="profile"&&v==="team"){msg="Profile saved. Group-level matching uses your selected skills."; S.editProj=false;} go(v); focusNext=true; window.scrollTo(0,0); break;
+  case "target": {const n=v==="skip"?null:+v;if(p.target!==n){p.target=n;if(invalidateReview()){msg="Preference changed. Review your group again; kick-off and tasks were reset.";undo=true;}}break;}
+  case "style": {const n=v==="skip"?null:+v;if(p.style!==n){p.style=n;if(invalidateReview()){msg="Preference changed. Review your group again; kick-off and tasks were reset.";undo=true;}}break;}
+  case "lvl": {const k=v.split("|"); if(S.base.lv[k[0]]!==+k[1]){S.base.lv[k[0]]=+k[1];if(req().includes(k[0])&&invalidateReview()){msg="Skill updated. Review your group again; kick-off and task progress were reset.";undo=true;}} break;}
+  case "savebase": {if(!profileOk())break;const firstSave=!S.baseDone;S.baseDone=true;S.editBase=false;S.editProj=false;if(firstSave)go("team");focusNext=true;window.scrollTo(0,0);msg="Skills saved. You can edit them any time";break;}
+  case "editbase": S.editBase=true; focusNext=true; window.scrollTo(0,0); break;
+  case "editproj": S.editProj=!S.editProj; break;
+  case "pick": S.max=Math.min(S.max,2); msg=P(v).name+(S.picked.includes(v)?" removed":" added"); toggle(S.picked,v); S.suggested=[]; S.skipped=[]; S.confirmed=false; resetApproval(); break;
+  case "fill": S.max=Math.min(S.max,2); S.confirmed=false;resetApproval();S.filling=true; completeGroup(); focusNext=true; msg="Group completed with "+S.suggested.length+" suggestion"+(S.suggested.length===1?"":"s"); break;
+  case "unfill": S.max=Math.min(S.max,2); S.alt=null; focusNext=true; S.filling=false; S.suggested=[]; S.why={}; S.meta={}; S.skipped=[]; S.confirmed=false; resetApproval(); break;
+  case "confirm": {S.gapSearch=null;const fl=reviewFlags(members()); S.confirmed=true; S.approval={status:"pending",reason:"",flags:fl,auto:false};
+    if(S.settings.approval==="flagged"&&!fl.length){S.approval.status="approved"; S.approval.auto=true; go("kickoff"); focusNext=true; window.scrollTo(0,0); msg="Group approved, no flags found";} else msg="Sent to the professor"; break;}
+  case "change": S.gapSearch=null; S.max=Math.min(S.max,2); S.alt=null; S.confirmed=false; resetApproval(); S.filling=false; S.suggested=[]; S.skipped=[]; S.step="team"; break;
+  case "approve": S.approval.status="approved"; msg="Group 02 approved"; break;
+  case "reject": {const sel=document.getElementById("rej-reason"); S.approval.status="rejected"; S.approval.reason=sel?sel.value:REJECTS[3]; msg="Sent back to Group 02"; break;}
+  case "swap": {const o=document.getElementById("swap-out"), i=document.getElementById("swap-in"); if(o&&i&&o.value&&i.value) S.swap={out:o.value,in:i.value,status:"pending"}; msg="Swap proposal sent to the professor"; break;}
+  case "swapans": S.swap.status=v; if(v==="approved"){S.confirmed=false; resetApproval(); S.kick.coordinator=""; S.tasks.forEach(t=>{if(t.owner===S.swap.out)t.owner="";}); S.max=Math.min(S.max,3); if(["kickoff","week2"].includes(S.step))S.step="review";} break;
+  case "goal": S.kick.goal=EXPECT.target?+v:v; if(S.step==="review") msg="Shared goal proposed: "+(EXPECT.target?"aim for "+v:v); break;
+  case "channel": S.kick.channel=v; break;
+  case "meeting": S.kick.meeting=v; msg="First meeting: "+v; break;
+  case "poll": toggle(S.kick.poll,v); break;
+  case "answer": S.checkin.answer=v; if(v==="yes") S.checkin.reason=null; break;
+  case "skillsAnswer": S.checkin.skillsAnswer=v; if(v==="yes") S.checkin.miss=null; break;
+  case "miss": S.checkin.miss=S.checkin.miss===v?null:v; break;
+  case "reason": S.checkin.reason=S.checkin.reason===+v?null:+v; break;
+  case "remind": S.reminded=true; msg="Reminder sent"; break;
+  case "status": {const t=S.tasks.find(t=>t.id===+v); t.status=(t.status+1)%3; break;}
+  case "deltask": S.tasks=S.tasks.filter(t=>t.id!==+v); msg="Task removed"; undo=true; break;
+  case "addtask": {const i=document.getElementById("newtask"), t=i.value.trim(); if(t){S.tasks.push({id:S.nextTask++,title:t,skill:document.getElementById("task-skill")?.value||"",owner:"",status:0}); msg="Task added";} break;}
+  case "contact": S.contacted[v]=true; msg="Message sent to the group"; break;
+  case "autogroup": S.autoGroup=true; break;
+  case "mode": if(S.settings.mode!==v){S.settings.mode=v; resetGroup(); msg="Mode changed, group formation restarted"; undo=true;} break;
+  case "preset": S.settings.required=PRESETS[v].slice(); S.settings.nice=[]; onReqChange(); msg="Required skills changed, group formation restarted"; undo=true; break;
+  case "reqskill": {const adding=!req().includes(v)&&req().length<4; toggle(S.settings.required,v,4); S.settings.nice=S.settings.nice.filter(s=>S.settings.required.includes(s)); if(adding&&SOFT.includes(v)) S.settings.nice.push(v);} onReqChange(); msg="Required skills changed, group formation restarted"; undo=true; break;
+  case "prio": {const k=v.split("|"); if((k[1]==="nice")!==nice(k[0])){toggle(S.settings.nice,k[0]); onReqChange(); msg=k[0]+": "+(k[1]==="nice"?"nice to have":"must cover")+". Group formation restarted"; undo=true;} break;}
+  case "apprmode": S.settings.approval=v; break;
+ }
+ render();
+ if(a==="findskill"&&S.gapSearch){document.querySelector(".alternatives[tabindex]")?.focus();}
+ if(msg){profileUndo=undo&&["lvl","target","style"].includes(a);toast(msg,undo?(carried||before):null);}else if(carried)toast("Profile updated. Group review and task progress were reset.",carried);
+});
+document.addEventListener("change",e=>{
+ const el=e.target.closest("[data-ch]"); if(!el) return;
+ const c=el.dataset.ch;
+ if(undoSnap){undoSnap=null;document.getElementById("toast").classList.remove("show");}
+ if(c==="coord") S.kick.coordinator=el.value;
+ else if(c==="owner") S.tasks.find(t=>t.id===+el.dataset.v).owner=el.value;
+ else if(c==="size"){const before=JSON.stringify(S); S.settings.size=+el.value; resetGroup(); render(); toast("Group size changed, group formation restarted",before); return;}
+ else if(c==="deadline") S.settings.deadline=el.value;
+ render();
+});
+/* Remember which "details" blocks are open, because every action redraws the page. */
+document.addEventListener("toggle",e=>{const d=e.target; if(d&&d.dataset&&d.dataset.k){S.open=S.open||{}; S.open[d.dataset.k]=d.open; save();}},true);
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="newtask"){e.preventDefault();const b=document.querySelector('[data-act="addtask"]'); if(b) b.click();}});
+render();
+</script>
+</body>
+</html>
